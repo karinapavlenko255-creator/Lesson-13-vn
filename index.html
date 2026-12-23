@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тренажер: Ведення ділової кореспонденції</title>
+  <!-- Підключення Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифт Inter з підтримкою кирилиці -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Плавні переходи для карток */
+    .fade-in {
+      animation: fadeIn 0.3s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Приховування скролбару для верхньої навігації на мобільних */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Шапка застосунку -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">СК</span>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900">Ведення ділової кореспонденції</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Інтерактивний практикум для 3 курсу («Секретар керівника»)</p>
+      </div>
+
+      <!-- Індикатор прогресу та балів -->
+      <div class="flex items-center gap-4 bg-slate-100 px-4 py-2 rounded-xl border border-slate-200">
+        <div class="text-center">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Виконано</div>
+          <div class="text-base font-bold text-indigo-700" id="progressText">0 / 8</div>
+        </div>
+        <div class="h-8 w-px bg-slate-300"></div>
+        <div class="text-center">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Оцінка (12 б.)</div>
+          <div class="text-base font-bold text-emerald-600" id="gradeText">0 / 12</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Навігація по вправах -->
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pb-3">
+      <div id="navTabs" class="flex gap-2 overflow-x-auto no-scrollbar py-1">
+        <!-- Кнопки генеруються через JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Основний контент -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- Контейнер для поточної вправи -->
+    <div id="taskContainer" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8 fade-in">
+      <!-- Динамічний контент -->
+    </div>
+
+    <!-- Панель переходу між завданнями -->
+    <div class="flex items-center justify-between mt-6 gap-3">
+      <button id="prevBtn" onclick="changeTask(-1)" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2">
+        <span>←</span> Попередня
+      </button>
+      <button id="nextBtn" onclick="changeTask(1)" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm">
+        Наступна <span>→</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Модальне вікно для результатів / сповіщень (без alert) -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 text-center fade-in">
+      <div id="modalIcon" class="w-16 h-16 rounded-full mx-auto flex items-center justify-center text-3xl mb-4 bg-indigo-100 text-indigo-600">🎉</div>
+      <h3 id="modalTitle" class="text-xl font-bold text-slate-900 mb-2">Результат</h3>
+      <p id="modalBody" class="text-slate-600 text-sm mb-6"></p>
+      <button onclick="closeModal()" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition">Зрозуміло</button>
+    </div>
+  </div>
+
+  <!-- Підвал -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+    Виробниче навчання • Тема: «Ведення ділової кореспонденції різними мовами»
+  </footer>
+
+  <script>
+    // =========================================================================
+    // ДАНІ ДЛЯ 8 ІНТЕРАКТИВНИХ ВПРАВ
+    // =========================================================================
+    const tasks = [
+      {
+        id: 1,
+        shortTitle: "1. Свій чи чужий",
+        title: "Вправа 1. «Свій чи чужий» (сортування кліше)",
+        description: "Розподіліть наведені ділові формулювання: натисніть «Правильно» (нормативно) або «Неправильно» (помилка / калька / розмовний стиль).",
+        type: "sort",
+        items: [
+          { text: "«Просимо надати копію наказу.»", correct: "right", hint: "Нормативна ділова форма прохання." },
+          { text: "«Згідно вашого листа...»", correct: "wrong", hint: "Помилка! Правильно: «Згідно з вашим листом...»." },
+          { text: "«Нагадую, що ви знову не скинули звіт.»", correct: "wrong", hint: "Розмовний і конфліктний тон. У діловому листі так не пишуть." },
+          { text: "«Додаток: проєкт акта на 2 арк.»", correct: "right", hint: "Правильне оформлення відмітки про додаток." },
+          { text: "«Дякую за скору відповідь.»", correct: "wrong", hint: "Калька! Правильно: «Заздалегідь вдячні за оперативну відповідь»." },
+          { text: "«У зв'язку з виробничою необхідністю...»", correct: "right", hint: "Стійке нормативне формулювання підстави." }
+        ]
+      },
+      {
+        id: 2,
+        shortTitle: "2. Відповідності",
+        title: "Вправа 2. «Де шукати сенс» (міжмовні сигнали)",
+        description: "Секретар має впізнавати типові ділові сигнали іншою мовою за контекстом. Оберіть для кожної групи сигналів її правильне призначення.",
+        type: "match",
+        pairs: [
+          { left: "Терміново / Urgent / Pilne", rightId: "p1", rightText: "Вимагає першочергової реєстрації та доповіді керівнику." },
+          { left: "Додаток / Attachment / Załącznik", rightId: "p2", rightText: "Перевірити наявність файлів або аркушів перед підписом." },
+          { left: "Копія для відома / CC / Zur Kenntnisnahme", rightId: "p3", rightText: "Не потребує відповіді від адресата, лише фіксації." },
+          { left: "Підтвердження отримання / Receipt", rightId: "p4", rightText: "Коротка зворотна відмітка, що лист дійшов." }
+        ]
+      },
+      {
+        id: 3,
+        shortTitle: "3. Дзвінок чи лист?",
+        title: "Вправа 3. «Дзвінок чи лист?» (робочі ситуації)",
+        description: "Оберіть найбільш правильну дію секретаря керівника у кожній із 3 ситуацій.",
+        type: "quiz",
+        questions: [
+          {
+            q: "Партнер з Польщі написав коротке повідомлення з питанням, чи підходить дата зустрічі наступного тижня.",
+            options: [
+              "Одразу відмовити, бо лист не українською.",
+              "Спершу узгодити дату в графіку керівника, а потім надати коротку відповідь.",
+              "Нічого не відповідати, чекати офіційного факсу."
+            ],
+            correct: 1,
+            explain: "Секретар має перевірити календар керівника, погодити час і лише тоді підтверджувати зустріч."
+          },
+          {
+            q: "Постачальник прислав нечитабельне фото накладної без дати.",
+            options: [
+              "Підшити в теку як є — головне, що надіслали.",
+              "Зателефонувати або написати запит на якісну скан-копію з чіткою датою.",
+              "Самостійно дописати дату ручкою на роздруківці."
+            ],
+            correct: 1,
+            explain: "Документ без дати та з нечитабельними реквізитами не має юридичної сили."
+          },
+          {
+            q: "Керівник просить терміново відмовити клієнту в різкій формі у відповідь на скаргу.",
+            options: [
+              "Так і написати з емоціями, як просить керівник.",
+              "Запропонувати керівнику проєкт ввічливої, але чіткої ділової відмови на погодження.",
+              "Просто видалити скаргу клієнта."
+            ],
+            correct: 1,
+            explain: "Завдання секретаря — зберігати діловий імідж установи та пропонувати коректний текст."
+          }
+        ]
+      },
+      {
+        id: 4,
+        shortTitle: "4. Кличний відмінок",
+        title: "Вправа 4. «Кличний відмінок без проколів»",
+        description: "Оберіть єдиний граматично правильний варіант звертання для офіційного листа.",
+        type: "quiz",
+        questions: [
+          {
+            q: "Звертання до жінки (Олена Миколаївна):",
+            options: ["Шановна Олена Миколаївна!", "Шановна Олено Миколаївно!", "Шановна Олену Миколаївну!"],
+            correct: 1,
+            explain: "В українському діловому стилі обов'язково вживається кличний відмінок."
+          },
+          {
+            q: "Звертання до посадової особи (директор ТОВ «Світанок» пан Коваленко):",
+            options: ["Шановний пане директор!", "Шановний директоре!", "Шановний пане директору!"],
+            correct: 1,
+            explain: "Правильна форма кличного відмінка слова «директор» — «директоре»."
+          },
+          {
+            q: "Звертання до головного бухгалтера:",
+            options: ["Шановний головний бухгалтер!", "Шановний головний бухгалтере!", "Шановного головного бухгалтера!"],
+            correct: 1,
+            explain: "Обидва слова або узгоджена форма мають відповідати кличному відмінку: «головний бухгалтере»."
+          },
+          {
+            q: "Звертання до колег з відділу кадрів:",
+            options: ["Шановні колеги!", "Шановні колегам!", "Шановні колего!"],
+            correct: 0,
+            explain: "У множині називний і кличний відмінки слова «колеги» збігаються."
+          }
+        ]
+      },
+      {
+        id: 5,
+        shortTitle: "5. Переклад-пастка",
+        title: "Вправа 5. «Переклад-пастка в одному реченні»",
+        description: "Оберіть найкращу українську ділову заміну для «машинних» або скалькованих фраз.",
+        type: "quiz",
+        questions: [
+          {
+            q: "Замініть кальку: «Я пишу вам, щоб запитати про статус нашого запиту.»",
+            options: [
+              "Ми хочемо знати, що там по нашому листу.",
+              "Просимо повідомити про стан розгляду нашого запиту.",
+              "Я знову звертаюся, щоб спитати."
+            ],
+            correct: 1,
+            explain: "Лаконічно, без зайвого «Я пишу вам» і за нормами ділового стилю."
+          },
+          {
+            q: "Замініть кальку: «Ви можете прикріпити це у відповідь?»",
+            options: [
+              "Просимо надіслати необхідні файли у відповіді на цей лист.",
+              "Скиньте мені це прикріпленим.",
+              "Будь ласка, додайте це якось."
+            ],
+            correct: 0,
+            explain: "Чітка інструкція в офіційному регістрі."
+          },
+          {
+            q: "Замініть кальку: «Будемо вдячні за вашу співпрацю в майбутньому.»",
+            options: [
+              "Дякую, що колись попрацюєте з нами.",
+              "Сподіваємося на подальшу плідну співпрацю.",
+              "Співпраця в майбутньому буде класною."
+            ],
+            correct: 1,
+            explain: "Стандартна етикетна формула завершення ділового листа."
+          }
+        ]
+      },
+      {
+        id: 6,
+        shortTitle: "6. Порядок блоків",
+        title: "Вправа 6. «Збери початок листа»",
+        description: "Натискайте на блоки у правильній логічній послідовності, щоб скласти відкриття офіційного листа-нагадування.",
+        type: "order",
+        blocks: [
+          { id: "b1", text: "1. Адресат (Директору ТОВ «Промінь»)", order: 1 },
+          { id: "b2", text: "2. Звертання (Шановний пане Іваненко!)", order: 2 },
+          { id: "b3", text: "3. Підстава (Відповідно до договору № 12 від 10.05.2026...)", order: 3 },
+          { id: "b4", text: "4. Мета (Просимо підписати акт приймання-передачі...)", order: 4 }
+        ],
+        note: "Підказка: посилання на номер і дату договору (блок підстави) залишається незмінним навіть у листуванні іноземною мовою."
+      },
+      {
+        id: 7,
+        shortTitle: "7. Аудит помилки",
+        title: "Вправа 7. «Аудит однієї помилки»",
+        description: "Прочитайте речення з навмисною помилкою і визначте тип збою.",
+        type: "quiz",
+        questions: [
+          {
+            q: "«Шановний пане директор, прошу затвердити графік відпусток.»",
+            options: ["Логічна помилка (неіснуюча дата)", "Граматична помилка (немає кличного відмінка)", "Порушення структури додатка"],
+            correct: 1,
+            explain: "Звертання до посадової особи має бути в кличному відмінку: «Шановний пане директоре»."
+          },
+          {
+            q: "«Надсилаємо договір на підпис, сподіваємось, ви його таки прочитаєте.»",
+            options: ["Стилістична / етикетна помилка (недоречний тон)", "Орфографічна помилка", "Логічна помилка у цифрах"],
+            correct: 0,
+            explain: "Фраза «таки прочитаєте» містить сарказм і порушує діловий етикет."
+          },
+          {
+            q: "«Просимо надати відповідь до 30 лютого.»",
+            options: ["Калька з іноземної мови", "Фактична / логічна помилка (дати не існує)", "Неправильний кличний відмінок"],
+            correct: 1,
+            explain: "У лютому буває лише 28 або 29 днів."
+          }
+        ]
+      },
+      {
+        id: 8,
+        shortTitle: "8. Дві версії",
+        title: "Вправа 8. «Дві версії одного прохання»",
+        description: "Порівняйте рівень офіційності та оберіть правильний варіант для кожної робочої ситуації.",
+        type: "quiz",
+        questions: [
+          {
+            q: "Потрібно перенести нараду на годину пізніше для зовнішнього керівника (суворо-офіційний стиль):",
+            options: [
+              "Привіт, давайте перенесемо нараду на годинку.",
+              "У зв'язку зі зміною робочого графіка просимо погодити перенесення наради з 10:00 на 11:00.",
+              "Змушені сказати, що о 10 нас не буде."
+            ],
+            correct: 1,
+            explain: "Офіційна причина + прохання погодити + точний час."
+          },
+          {
+            q: "Потрібно повідомити постійного партнера про те саме перенесення (коректно-робочий стиль):",
+            options: [
+              "Колеги, перепрошуємо за незручності. Чи можемо змістити нашу сьогоднішню нараду на 11:00?",
+              "Наради о 10 не буде, крапка.",
+              "Якщо вам не важко, підлаштуйтеся під нас."
+            ],
+            correct: 0,
+            explain: "Ввічливий, швидкий і конструктивний робочий тон."
+          },
+          {
+            q: "Лист надійшов від закордонного партнера не українською мовою. Як секретар позначає це в журналі реєстрації?",
+            options: [
+              "Не реєструвати, бо він іншою мовою.",
+              "Зареєструвати як вхідний і зробити примітку про мову оригіналу та переклад (за потреби).",
+              "Просто перекласти на власний розсуд без оригіналу."
+            ],
+            correct: 1,
+            explain: "Вхідна кореспонденція реєструється обов'язково зі збереженням оригіналу."
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // СТАН ЗАСТОСУНКУ
+    // =========================================================================
+    let currentTaskIdx = 0;
+    const completedTasks = new Set();
+    const taskScores = {}; // Зберігає бали (від 0 до 1) за кожне завдання
+
+    // Тимчасовий стан для інтерактиву всередині поточної вправи
+    let sortState = {};      // для вправи 1: { index: 'right' | 'wrong' }
+    let matchState = {};     // для вправи 2: { index: 'p1' ... }
+    let quizState = {};      // для quiz-вправ: { taskId: { qIdx: optIdx } }
+    let orderSelected = [];  // для вправи 6: масив id блоків
+
+    // Ініціалізація
+    function init() {
+      renderNavTabs();
+      renderCurrentTask();
+      updateHeaderStats();
+    }
+
+    // Малювання верхніх вкладок
+    function renderNavTabs() {
+      const nav = document.getElementById("navTabs");
+      nav.innerHTML = tasks.map((t, idx) => {
+        const isActive = idx === currentTaskIdx;
+        const isDone = completedTasks.has(t.id);
+        let classes = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5 border ";
+        if (isActive) {
+          classes += "bg-indigo-600 text-white border-indigo-600 shadow-sm";
+        } else if (isDone) {
+          classes += "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100";
+        } else {
+          classes += "bg-white text-slate-600 border-slate-200 hover:bg-slate-50";
+        }
+        return `<button onclick="goToTask(${idx})" class="${classes}">
+                  ${isDone && !isActive ? '<span>✓</span>' : ''}
+                  ${t.shortTitle}
+                </button>`;
+      }).join("");
+    }
+
+    function goToTask(idx) {
+      currentTaskIdx = idx;
+      renderNavTabs();
+      renderCurrentTask();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function changeTask(delta) {
+      const next = currentTaskIdx + delta;
+      if (next >= 0 && next < tasks.length) {
+        goToTask(next);
+      }
+    }
+
+    function updateHeaderStats() {
+      const doneCount = completedTasks.size;
+      document.getElementById("progressText").textContent = `${doneCount} / ${tasks.length}`;
+
+      // Розрахунок оцінки за 12-бальною шкалою
+      let totalRatio = 0;
+      Object.values(taskScores).forEach(r => totalRatio += r);
+      const grade = Math.round((totalRatio / tasks.length) * 12);
+      document.getElementById("gradeText").textContent = `${grade} / 12`;
+
+      document.getElementById("prevBtn").disabled = currentTaskIdx === 0;
+      document.getElementById("nextBtn").disabled = currentTaskIdx === tasks.length - 1;
+    }
+
+    // Рендер поточної вправи
+    function renderCurrentTask() {
+      const container = document.getElementById("taskContainer");
+      const task = tasks[currentTaskIdx];
+      let html = `
+        <div class="mb-6 pb-4 border-b border-slate-100">
+          <div class="inline-block px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold mb-2">
+            Завдання ${task.id} з ${tasks.length}
+          </div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">${task.title}</h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-1">${task.description}</p>
+        </div>
+      `;
+
+      if (task.type === "sort") {
+        html += renderSortTask(task);
+      } else if (task.type === "match") {
+        html += renderMatchTask(task);
+      } else if (task.type === "quiz") {
+        html += renderQuizTask(task);
+      } else if (task.type === "order") {
+        html += renderOrderTask(task);
+      }
+
+      container.innerHTML = html;
+      container.classList.remove("fade-in");
+      void container.offsetWidth; // trigger reflow
+      container.classList.add("fade-in");
+    }
+
+    // --- 1. СОРТУВАННЯ ---
+    function renderSortTask(task) {
+      const checked = completedTasks.has(task.id);
+      let rows = task.items.map((item, idx) => {
+        const val = sortState[idx];
+        const isCorrect = val === item.correct;
+        let cardBorder = "border-slate-200 bg-slate-50/60";
+        if (checked) {
+          cardBorder = isCorrect ? "border-emerald-300 bg-emerald-50/70" : "border-rose-300 bg-rose-50/70";
+        }
+        return `
+          <div class="p-4 rounded-xl border ${cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+            <div class="flex-1">
+              <div class="font-medium text-slate-800">${idx + 1}. ${item.text}</div>
+              ${checked ? `<div class="text-xs mt-1.5 font-medium ${isCorrect ? 'text-emerald-700' : 'text-rose-700'}">
+                ${isCorrect ? '✓ Правильно!' : '✗ Помилка.'} ${item.hint}
+              </div>` : ''}
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button onclick="setSort(${idx}, 'right')" ${checked ? 'disabled' : ''}
+                class="px-3.5 py-2 rounded-lg text-xs font-semibold border transition ${val === 'right' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">
+                Правильно
+              </button>
+              <button onclick="setSort(${idx}, 'wrong')" ${checked ? 'disabled' : ''}
+                class="px-3.5 py-2 rounded-lg text-xs font-semibold border transition ${val === 'wrong' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50'}">
+                Неправильно
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="space-y-3">${rows}</div>
+        <div class="mt-6 flex flex-wrap gap-3">
+          ${!checked
+            ? `<button onclick="checkSort()" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition shadow-sm">Перевірити відповіді</button>`
+            : `<button onclick="resetTask(${task.id})" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">Спробувати ще раз</button>`
+          }
+        </div>
+      `;
+    }
+
+    function setSort(idx, value) {
+      sortState[idx] = value;
+      renderCurrentTask();
+    }
+
+    function checkSort() {
+      const task = tasks[currentTaskIdx];
+      if (Object.keys(sortState).length < task.items.length) {
+        showModal("Увага", "Будь ласка, оцініть кожне формулювання перед перевіркою.", "ℹ️");
+        return;
+      }
+      let correctCount = 0;
+      task.items.forEach((item, idx) => {
+        if (sortState[idx] === item.correct) correctCount++;
+      });
+      completedTasks.add(task.id);
+      taskScores[task.id] = correctCount / task.items.length;
+      renderNavTabs();
+      renderCurrentTask();
+      updateHeaderStats();
+      showModal("Вправу перевірено!", `Правильних відповідей: ${correctCount} з ${task.items.length}.`, correctCount === task.items.length ? "🏆" : "👍");
+    }
+
+    // --- 2. ВІДПОВІДНОСТІ ---
+    function renderMatchTask(task) {
+      const checked = completedTasks.has(task.id);
+      // Перемішані варіанти для dropdown (фіксований порядок для зручності)
+      const options = [task.pairs[2], task.pairs[0], task.pairs[3], task.pairs[1]];
+
+      let rows = task.pairs.map((pair, idx) => {
+        const selected = matchState[idx] || "";
+        const isCorrect = selected === pair.rightId;
+        let cardBorder = "border-slate-200 bg-slate-50/60";
+        if (checked) {
+          cardBorder = isCorrect ? "border-emerald-300 bg-emerald-50/70" : "border-rose-300 bg-rose-50/70";
+        }
+        return `
+          <div class="p-4 rounded-xl border ${cardBorder} flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="font-semibold text-slate-800 md:w-5/12">${pair.left}</div>
+            <div class="md:w-7/12">
+              <select onchange="setMatch(${idx}, this.value)" ${checked ? 'disabled' : ''}
+                class="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <option value="">— Оберіть призначення —</option>
+                ${options.map(o => `<option value="${o.rightId}" ${selected === o.rightId ? 'selected' : ''}>${o.rightText}</option>`).join("")}
+              </select>
+              ${checked && !isCorrect ? `<div class="text-xs text-rose-700 mt-1 font-medium">Правильно: ${pair.rightText}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="space-y-3">${rows}</div>
+        <div class="mt-6 flex flex-wrap gap-3">
+          ${!checked
+            ? `<button onclick="checkMatch()" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition shadow-sm">Перевірити відповідності</button>`
+            : `<button onclick="resetTask(${task.id})" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">Спробувати ще раз</button>`
+          }
+        </div>
+      `;
+    }
+
+    function setMatch(idx, val) {
+      matchState[idx] = val;
+    }
+
+    function checkMatch() {
+      const task = tasks[currentTaskIdx];
+      let filled = 0;
+      task.pairs.forEach((_, idx) => { if (matchState[idx]) filled++; });
+      if (filled < task.pairs.length) {
+        showModal("Увага", "Оберіть відповідність для кожного рядка.", "ℹ️");
+        return;
+      }
+      let correctCount = 0;
+      task.pairs.forEach((p, idx) => {
+        if (matchState[idx] === p.rightId) correctCount++;
+      });
+      completedTasks.add(task.id);
+      taskScores[task.id] = correctCount / task.pairs.length;
+      renderNavTabs();
+      renderCurrentTask();
+      updateHeaderStats();
+      showModal("Вправу перевірено!", `Правильних відповідностей: ${correctCount} з ${task.pairs.length}.`, correctCount === task.pairs.length ? "🏆" : "👍");
+    }
+
+    // --- 3, 4, 5, 7, 8. ТЕСТИ (QUIZ) ---
+    function renderQuizTask(task) {
+      const checked = completedTasks.has(task.id);
+      const tState = quizState[task.id] || {};
+
+      let html = task.questions.map((qObj, qIdx) => {
+        const chosen = tState[qIdx];
+        const isCorrect = chosen === qObj.correct;
+
+        let optionsHtml = qObj.options.map((opt, optIdx) => {
+          let btnClass = "w-full text-left p-3.5 rounded-xl border text-sm font-medium transition flex items-start gap-2.5 ";
+          if (checked) {
+            if (optIdx === qObj.correct) {
+              btnClass += "bg-emerald-50 border-emerald-400 text-emerald-900";
+            } else if (optIdx === chosen && !isCorrect) {
+              btnClass += "bg-rose-50 border-rose-400 text-rose-900";
+            } else {
+              btnClass += "bg-white border-slate-200 text-slate-500 opacity-70";
+            }
+          } else {
+            if (optIdx === chosen) {
+              btnClass += "bg-indigo-50 border-indigo-500 text-indigo-900 ring-1 ring-indigo-500";
+            } else {
+              btnClass += "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300";
+            }
+          }
+
+          return `
+            <button onclick="setQuiz(${task.id}, ${qIdx}, ${optIdx})" ${checked ? 'disabled' : ''} class="${btnClass}">
+              <span class="w-5 h-5 rounded-full border shrink-0 flex items-center justify-center text-[11px] font-bold mt-0.5 ${optIdx === chosen ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 text-slate-400'}">
+                ${optIdx === chosen ? '✓' : ''}
+              </span>
+              <span>${opt}</span>
+            </button>
+          `;
+        }).join("");
+
+        return `
+          <div class="p-5 rounded-2xl bg-slate-50/70 border border-slate-200 mb-4">
+            <div class="font-semibold text-slate-900 mb-3">${qIdx + 1}. ${qObj.q}</div>
+            <div class="space-y-2">${optionsHtml}</div>
+            ${checked ? `<div class="mt-3 p-3 rounded-lg text-xs font-medium ${isCorrect ? 'bg-emerald-100/70 text-emerald-800' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+              💡 <strong>Пояснення:</strong> ${qObj.explain}
+            </div>` : ''}
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div>${html}</div>
+        <div class="mt-4 flex flex-wrap gap-3">
+          ${!checked
+            ? `<button onclick="checkQuiz(${task.id})" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition shadow-sm">Перевірити тест</button>`
+            : `<button onclick="resetTask(${task.id})" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">Спробувати ще раз</button>`
+          }
+        </div>
+      `;
+    }
+
+    function setQuiz(taskId, qIdx, optIdx) {
+      if (!quizState[taskId]) quizState[taskId] = {};
+      quizState[taskId][qIdx] = optIdx;
+      renderCurrentTask();
+    }
+
+    function checkQuiz(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      const tState = quizState[taskId] || {};
+      if (Object.keys(tState).length < task.questions.length) {
+        showModal("Увага", "Будь ласка, дайте відповідь на всі питання цього завдання.", "ℹ️");
+        return;
+      }
+      let correctCount = 0;
+      task.questions.forEach((q, idx) => {
+        if (tState[idx] === q.correct) correctCount++;
+      });
+      completedTasks.add(taskId);
+      taskScores[taskId] = correctCount / task.questions.length;
+      renderNavTabs();
+      renderCurrentTask();
+      updateHeaderStats();
+      showModal("Тест перевірено!", `Правильних відповідей: ${correctCount} з ${task.questions.length}.`, correctCount === task.questions.length ? "🏆" : "👍");
+    }
+
+    // --- 6. ПРАВИЛЬНА ПОСЛІДОВНІСТЬ ---
+    function renderOrderTask(task) {
+      const checked = completedTasks.has(task.id);
+      // Відображаємо перемішані блоки, але прибираємо ті, що вже обрані
+      const shuffled = [task.blocks[2], task.blocks[0], task.blocks[3], task.blocks[1]];
+
+      const availableHtml = shuffled.map(b => {
+        const isUsed = orderSelected.includes(b.id);
+        return `
+          <button onclick="pickOrderBlock('${b.id}')" ${isUsed || checked ? 'disabled' : ''}
+            class="w-full text-left p-3.5 rounded-xl border text-sm font-medium transition ${isUsed ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white border-slate-300 text-slate-800 hover:border-indigo-500 hover:bg-indigo-50 shadow-sm'}">
+            ${b.text.replace(/^\d+\.\s/, '')}
+          </button>
+        `;
+      }).join("");
+
+      const selectedHtml = orderSelected.length === 0
+        ? `<div class="text-sm text-slate-400 italic py-6 text-center border-2 border-dashed border-slate-200 rounded-xl">Натискайте на блоки ліворуч, щоб сформувати порядок...</div>`
+        : orderSelected.map((id, pos) => {
+            const b = task.blocks.find(item => item.id === id);
+            const isCorrectPos = b.order === pos + 1;
+            let cls = "p-3.5 rounded-xl border text-sm font-semibold flex items-center justify-between gap-2 ";
+            if (checked) {
+              cls += isCorrectPos ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-rose-50 border-rose-400 text-rose-900";
+            } else {
+              cls += "bg-indigo-50 border-indigo-200 text-indigo-900";
+            }
+            return `
+              <div class="${cls}">
+                <span><strong class="mr-2">${pos + 1}.</strong> ${b.text.replace(/^\d+\.\s/, '')}</span>
+                ${!checked ? `<button onclick="removeOrderBlock(${pos})" class="text-xs px-2 py-1 rounded bg-white/80 hover:bg-white text-rose-600 border border-rose-200">✕</button>` : (isCorrectPos ? '✓' : '✗')}
+              </div>
+            `;
+          }).join("");
+
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <div class="text-xs uppercase tracking-wider font-bold text-slate-500 mb-2">Доступні блоки:</div>
+            <div class="space-y-2.5">${availableHtml}</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider font-bold text-slate-500 mb-2">Ваш порядок:</div>
+            <div class="space-y-2.5">${selectedHtml}</div>
+          </div>
+        </div>
+        ${checked ? `<div class="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm">💡 ${task.note}</div>` : ''}
+        <div class="mt-6 flex flex-wrap gap-3">
+          ${!checked
+            ? `<button onclick="checkOrder()" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition shadow-sm">Перевірити послідовність</button>
+               <button onclick="clearOrder()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 font-semibold text-sm hover:bg-slate-50 transition">Очистити</button>`
+            : `<button onclick="resetTask(${task.id})" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">Спробувати ще раз</button>`
+          }
+        </div>
+      `;
+    }
+
+    function pickOrderBlock(id) {
+      if (!orderSelected.includes(id)) {
+        orderSelected.push(id);
+        renderCurrentTask();
+      }
+    }
+
+    function removeOrderBlock(pos) {
+      orderSelected.splice(pos, 1);
+      renderCurrentTask();
+    }
+
+    function clearOrder() {
+      orderSelected = [];
+      renderCurrentTask();
+    }
+
+    function checkOrder() {
+      const task = tasks[currentTaskIdx];
+      if (orderSelected.length < task.blocks.length) {
+        showModal("Увага", "Розставте всі 4 блоки у вашу послідовність.", "ℹ️");
+        return;
+      }
+      let correctCount = 0;
+      orderSelected.forEach((id, pos) => {
+        const b = task.blocks.find(item => item.id === id);
+        if (b.order === pos + 1) correctCount++;
+      });
+      completedTasks.add(task.id);
+      taskScores[task.id] = correctCount / task.blocks.length;
+      renderNavTabs();
+      renderCurrentTask();
+      updateHeaderStats();
+      showModal("Послідовність перевірено!", `На своїх місцях: ${correctCount} з ${task.blocks.length} блоків.`, correctCount === task.blocks.length ? "🏆" : "👍");
+    }
+
+    // Скидання окремої вправи
+    function resetTask(taskId) {
+      completedTasks.delete(taskId);
+      delete taskScores[taskId];
+      if (taskId === 1) sortState = {};
+      if (taskId === 2) matchState = {};
+      if (taskId === 6) orderSelected = [];
+      if ([3, 4, 5, 7, 8].includes(taskId)) delete quizState[taskId];
+      renderNavTabs();
+      renderCurrentTask();
+      updateHeaderStats();
+    }
+
+    // Модальне вікно
+    function showModal(title, body, icon) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").textContent = body;
+      document.getElementById("modalIcon").textContent = icon;
+      const overlay = document.getElementById("modalOverlay");
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById("modalOverlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
